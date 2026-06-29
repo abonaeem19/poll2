@@ -13,6 +13,7 @@ import base64
 import socket
 import sqlite3
 import uuid
+import random
 from datetime import datetime
 from functools import wraps
 
@@ -38,14 +39,14 @@ app = Flask(__name__)
 # Embedded templates + CSS (single-file deploy, no subfolders needed)
 # =========================================================================
 CSS = r""":root {
-  --bg: #0f172a;
-  --bg-soft: #1e293b;
+  --bg: #0b2742;
+  --bg-soft: #123a5e;
   --card: #ffffff;
   --ink: #0f172a;
   --muted: #64748b;
   --line: #e2e8f0;
-  --brand: #6366f1;
-  --brand-2: #8b5cf6;
+  --brand: #15b8cc;
+  --brand-2: #0d5a78;
   --good: #10b981;
   --mid: #f59e0b;
   --bad: #ef4444;
@@ -69,7 +70,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+  background: #0b2747 url("/bg.svg") center center / cover no-repeat;
 }
 
 .lang-switch {
@@ -111,7 +112,7 @@ body {
 
 .event-badge {
   display: inline-block;
-  background: #eef2ff;
+  background: #e0f7fb;
   color: var(--brand);
   font-weight: 700;
   font-size: 14px;
@@ -161,7 +162,7 @@ body {
 .token-pill {
   margin-top: 14px;
   font-family: monospace;
-  background: #eef2ff;
+  background: #e0f7fb;
   color: var(--brand);
   padding: 6px 14px;
   border-radius: 999px;
@@ -342,8 +343,8 @@ TPL_SURVEY = r"""<!DOCTYPE html>
     <!-- شاشة التصويت -->
     <div id="voteScreen">
       <span class="event-badge" id="eventBadge">{{ events.ar }}</span>
-      <h1 data-i18n="title">ما مدى رضاك عن تجربتك؟</h1>
-      <p class="sub" data-i18n="subtitle">اختر الوجه الذي يعبّر عن شعورك</p>
+      <h1 data-i18n="title">سجل حضورك وقيّم الفعالية</h1>
+      <p class="sub" data-i18n="subtitle">اختر الوجه الذي يعبّر عن رأيك</p>
 
       <div class="emojis">
         <button class="emoji-btn good" onclick="vote('satisfied')">
@@ -383,7 +384,7 @@ TPL_SURVEY = r"""<!DOCTYPE html>
     const EVENTS = { ar: {{ events.ar | tojson }}, en: {{ events.en | tojson }} };
     const I18N = {
       ar: {
-        title: "ما مدى رضاك عن تجربتك؟", subtitle: "اختر الوجه الذي يعبّر عن شعورك",
+        title: "سجل حضورك وقيّم الفعالية", subtitle: "اختر الوجه الذي يعبّر عن رأيك",
         satisfied: "راضي", neutral: "عادي", unsatisfied: "غير راضي",
         thanks: "شكراً لك!", qrIntro: "اعرض هذا الباركود عند المدخل لتسجيل حضورك",
         qrHint: "يقوم المنظّم بمسح الكود بكاميرا الجوال لتأكيد الحضور",
@@ -392,7 +393,7 @@ TPL_SURVEY = r"""<!DOCTYPE html>
         err: "حدث خطأ، حاول مرة أخرى"
       },
       en: {
-        title: "How satisfied are you?", subtitle: "Pick the face that fits your feeling",
+        title: "Check in & rate the event", subtitle: "Pick the face that fits your opinion",
         satisfied: "Satisfied", neutral: "Neutral", unsatisfied: "Unsatisfied",
         thanks: "Thank you!", qrIntro: "Show this QR code at the entrance to register your attendance",
         qrHint: "The organizer scans the code with a phone camera to confirm attendance",
@@ -966,8 +967,8 @@ def init_db():
     )
     # seed default settings
     defaults = {
-        "event_name_ar": "فعاليتنا",
-        "event_name_en": "Our Event",
+        "event_name_ar": "#مُتواصِلين",
+        "event_name_en": "#Mutawasilin",
         "survey_open": "1",
         "secret_key": uuid.uuid4().hex,
         "admin_password_hash": generate_password_hash(DEFAULT_ADMIN_PASSWORD),
@@ -1067,6 +1068,62 @@ def login_required(f):
 @app.route("/style.css")
 def style_css():
     return Response(CSS, mimetype="text/css")
+
+
+def make_bg_svg():
+    """خلفية كريستالية هندسية مولّدة برمجياً (تركوازي إلى كحلي) مثل هوية الفعالية."""
+    W, H = 1200, 760
+    cols, rows = 7, 5
+    rnd = random.Random(7)  # ثابتة لتكون النتيجة متطابقة كل مرة
+    pts = {}
+    for j in range(rows + 1):
+        for i in range(cols + 1):
+            x = i * W / cols
+            y = j * H / rows
+            if 0 < i < cols:
+                x += rnd.uniform(-65, 65)
+            if 0 < j < rows:
+                y += rnd.uniform(-55, 55)
+            pts[(i, j)] = (round(x, 1), round(y, 1))
+
+    cyan = (26, 195, 214)
+    navy = (8, 32, 58)
+
+    def color(cx, cy):
+        t = max(0.0, min(1.0, cx / W * 0.55 + cy / H * 0.45))
+        d = rnd.uniform(-12, 12)
+        ch = lambda a, b: max(0, min(255, int(a + (b - a) * t + d)))
+        return "#%02x%02x%02x" % (ch(cyan[0], navy[0]), ch(cyan[1], navy[1]), ch(cyan[2], navy[2]))
+
+    tris = []
+    for j in range(rows):
+        for i in range(cols):
+            a, b, c, d = pts[(i, j)], pts[(i + 1, j)], pts[(i + 1, j + 1)], pts[(i, j + 1)]
+            for tri in ((a, b, c), (a, c, d)):
+                cx = sum(p[0] for p in tri) / 3
+                cy = sum(p[1] for p in tri) / 3
+                pstr = " ".join("%s,%s" % (p[0], p[1]) for p in tri)
+                tris.append('<polygon points="%s" fill="%s"/>' % (pstr, color(cx, cy)))
+
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" '
+        'preserveAspectRatio="xMidYMid slice">'
+        '<defs><radialGradient id="gl" cx="16%%" cy="10%%" r="60%%">'
+        '<stop offset="0%%" stop-color="#48e8f2" stop-opacity="0.55"/>'
+        '<stop offset="100%%" stop-color="#48e8f2" stop-opacity="0"/></radialGradient></defs>'
+        '<rect width="%d" height="%d" fill="#0b2747"/>'
+        % (W, H, W, H)
+        + "".join(tris)
+        + '<rect width="%d" height="%d" fill="url(#gl)"/>'
+        '<rect width="%d" height="%d" fill="#0b2747" opacity="0.12"/></svg>'
+        % (W, H, W, H)
+    )
+
+
+@app.route("/bg.svg")
+def bg_svg():
+    return Response(make_bg_svg(), mimetype="image/svg+xml")
+
 
 
 # ---------------------------------------------------------------------------
