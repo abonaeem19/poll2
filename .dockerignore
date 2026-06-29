@@ -1,0 +1,9 @@
+# تجاهل ملفات لا داعي لرفعها في صورة Railway
+__pycache__/
+*.pyc
+poll.db
+*.bak
+.snapshots/
+.venv/
+venv/
+.env
